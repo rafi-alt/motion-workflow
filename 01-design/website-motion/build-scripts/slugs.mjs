@@ -1,0 +1,26 @@
+// Drive file id -> stable slug used for media folders and #work/<slug> deep links.
+export const SLUGS = {
+  '<drive-file-id>': 'animation',
+  '<drive-file-id>': 'brand-showreel',
+  '<drive-file-id>': 'brand-reel-2',
+  '<drive-file-id>': 'brand-reel-3',
+  '<drive-file-id>': 'founder-film',
+  '<drive-file-id>': 'kv-reveal',
+  '<drive-file-id>': 'miirabai-vfx',
+  '<drive-file-id>': 'lineup-teaser',
+  '<drive-file-id>': 'warfaze-reveal',
+  '<drive-file-id>': 'rock-n-rhythm-trailer',
+  '<drive-file-id>': 'venue-reveal',
+  '<drive-file-id>': 'indie-fest-billboard',
+  '<drive-file-id>': 'founder-video',
+  '<drive-file-id>': 'pickaxe',
+  '<drive-file-id>': 'health-health',
+  '<drive-file-id>': 'supportkori',
+  '<drive-file-id>': 'moonapp',
+  '<drive-file-id>': 'nexcafe',
+  '<drive-file-id>': 'ooor3d',
+  '<drive-file-id>': 'saas-reel',
+  '<drive-file-id>': 'vedron',
+  // Not from the Drive folders: the user sent "Este OVC (Full Eng).mp4" on 2026-11-08; it sits at _source/drive/este-ovc.mp4.
+  'este-ovc': 'este-ovc',
+};

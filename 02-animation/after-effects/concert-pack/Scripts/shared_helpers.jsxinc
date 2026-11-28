@@ -1,0 +1,295 @@
+/*
+  SHARED HELPERS for the agency After Effects build scripts (ExtendScript / ES3)
+  -------------------------------------------------------------------------------
+  18 small helpers that were copy-pasted between the build scripts with the same code
+  in every copy. Each function is copied exactly from the script named in the comment
+  above it (22 Oct 2026); only the indentation changed. That comment also lists every
+  script that had its own copy then. v5 has since switched to this file, so its line
+  numbers refer to build_pod_podcast_logo_v5.before-shared-include.jsx. Short names:
+    v1 .. v5, 9x16   pod podcast logo animation/build_pod_podcast_logo.jsx (v1),
+                     build_pod_podcast_logo_v2.jsx .. _v5.jsx, build_pod_podcast_logo_9x16.jsx
+    outro            pod podcast outro/build_pod_podcast_outro.jsx
+    lineup 3D        all artist animation/AE/build_concert_lineup_3d.jsx
+    reel, shot 1     vfx/Scripts/build_reel.jsx, vfx/Scripts/build_shot1.jsx
+
+  HOW TO USE
+  Add one include line INSIDE the script's wrapper function, after its settings and
+  its log/warn, and not at the top of the file. The line is the word include, preceded
+  by # in the first column and followed by the quoted path to this file, relative to
+  the including script:
+    "../../Scripts/shared_helpers.jsxinc"      podcast logo scripts and the podcast outro
+    "../../../Scripts/shared_helpers.jsxinc"   vfx/Scripts and all artist animation/AE
+  The working example is build_pod_podcast_logo_v5.jsx, in its helpers section.
+  (The line is described rather than shown because ExtendScript may act on an
+  include line even inside a comment.) Then delete that script's own copies of these
+  functions, so each name is defined once.
+
+  The include pastes this file's text where the line is. Inside the wrapper, the helpers
+  can see that script's own settings and functions, exactly as their copies do now.
+  At the top of the file, or loaded with $.evalFile, they could not, and the ones that
+  need something below would fail when called.
+
+  IF SOMETHING FAILS
+  - An error thrown inside a helper (for example byName's "Layer ... not found")
+    reports a line number that may point into this file, not the script. Logging
+    err.fileName next to err.line makes that clear.
+  - If this file is missing or a sub-project folder moves, the script stops before any
+    of its code runs, so its own log stays empty. Update the relative path after a move.
+
+  WHAT THE INCLUDING SCRIPT MUST DEFINE (only for the helpers it actually calls)
+    warn(s)                         P, expr, importPsd, blur (through P)
+    log(s)                          checkExpressions, importPsd
+    W, H, DUR, FPS                  newComp
+    CFG.off                         tl
+    CFG.psdPath, PSD, HEADLESS      importPsd
+    T.hit                           checkExpressions
+    addFx, setP                     blur
+    LOOP, LINK.spacing              chainLinks
+  The other ten (findProp, unitScale, propPath, easeDims, steps, byName, uniqueName,
+  rectShape, ellipse, bez) need nothing from the script.
+*/
+
+
+// ---------------------------------------------------- properties and effects
+
+// findProp: from build_pod_podcast_logo_v5.jsx line 184 - copies in v1, v2, v3, v4, v5, 9x16, outro
+function findProp(group, key) {
+    for (var i = 1; i <= group.numProperties; i++) {
+        var p = group.property(i);
+        if (p.matchName === key || p.name === key) return p;
+        if (p.propertyType === PropertyType.INDEXED_GROUP || p.propertyType === PropertyType.NAMED_GROUP) {
+            var r = findProp(p, key);
+            if (r) return r;
+        }
+    }
+    return null;
+}
+
+// P: from build_pod_podcast_logo_v5.jsx line 196 - copies in v1, v2, v3, v4, v5, outro
+function P(fx, key) {
+    var p = findProp(fx, key);
+    if (!p) warn("no property '" + key + "' on effect '" + fx.name + "'");
+    return p;
+}
+
+// unitScale: from build_pod_podcast_logo_v5.jsx line 203 - copies in v1, v2, v3, v4, v5
+// percentage params are 0..1 on some effects and 0..100 on others
+function unitScale(p) {
+    try { if (p.hasMax && p.maxValue <= 1.0001) return 0.01; } catch (e) {}
+    return 1;
+}
+
+// propPath: from build_pod_podcast_logo_v5.jsx line 221 - copies in v1, v2, v3, v4, v5, outro
+function propPath(p) {
+    var s = p.name;
+    try {
+        for (var q = p.parentProperty; q; q = q.parentProperty) s = q.name + " > " + s;
+    } catch (e) {}
+    return s;
+}
+
+
+// --------------------------------------------------------------- expressions
+
+// expr: from build_pod_podcast_logo_v5.jsx line 216 - copies in v1, v2, v3, v4, v5, outro
+function expr(prop, code) {
+    if (!prop) return;
+    try { prop.expression = code; } catch (e) { warn("expression on '" + prop.name + "': " + e.message); }
+}
+
+// checkExpressions: from build_pod_podcast_logo_v5.jsx line 1072 - copies in v1, v2, v3, v4, v5
+function checkExpressions(comps) {
+    var total = 0, bad = 0;
+    function walk(g, where) {
+        for (var i = 1; i <= g.numProperties; i++) {
+            var p = g.property(i);
+            if (!p) continue;
+            if (p.propertyType === PropertyType.PROPERTY) {
+                var has = false;
+                try { has = p.canSetExpression && p.expression !== ""; } catch (e0) {}
+                if (!has) continue;
+                total++;
+                try { p.valueAtTime(T.hit + 0.1, false); p.valueAtTime(1.0, false); } catch (e1) { bad++; log("EXPR-EVAL " + where + " > " + propPath(p) + ": " + e1.message); }
+                try { if (p.expressionError) { bad++; log("EXPR-ERR " + where + " > " + propPath(p) + ": " + p.expressionError); } } catch (e2) {}
+            } else {
+                walk(p, where);
+            }
+        }
+    }
+    for (var c = 0; c < comps.length; c++) {
+        for (var l = 1; l <= comps[c].numLayers; l++) walk(comps[c].layer(l), comps[c].name + " / " + comps[c].layer(l).name);
+    }
+    log("expressions checked: " + total + ", problems: " + bad);
+}
+
+
+// ----------------------------------------------------------------- keyframes
+
+// easeDims: from build_pod_podcast_logo_v5.jsx line 229 - copies in v1, v2, v3, v4, v5, outro
+function easeDims(prop) {
+    var t = prop.propertyValueType;
+    if (t === PropertyValueType.TwoD) return 2;
+    if (t === PropertyValueType.ThreeD) return 3;
+    return 1;
+}
+
+// steps: from build_pod_podcast_logo_v5.jsx line 295 - copies in v2, v3, v4, v5
+// neon on/off states as held steps: [[time, opacity], ...]
+function steps(list) {
+    var ks = [];
+    for (var n = 0; n < list.length; n++) ks.push([list[n][0], list[n][1], "hold"]);
+    return ks;
+}
+
+
+// ---------------------------------------------------------- comps and layers
+
+// byName: from build_pod_podcast_logo_v5.jsx line 171 - copies in v1, v2, v3, v4, v5, outro
+function byName(comp, name) {
+    for (var i = 1; i <= comp.numLayers; i++) {
+        if (comp.layer(i).name === name) return comp.layer(i);
+    }
+    throw new Error("Layer '" + name + "' not found in comp '" + comp.name + "'");
+}
+
+// uniqueName: from build_pod_podcast_logo_v5.jsx line 365 - copies in v1, v2, v3, v4, v5, 9x16
+function uniqueName(proj, base) {
+    var taken = {};
+    for (var i = 1; i <= proj.numItems; i++) taken[proj.item(i).name] = true;
+    if (!taken[base]) return base;
+    for (var n = 2; ; n++) if (!taken[base + " " + n]) return base + " " + n;
+}
+
+// newComp: from build_pod_podcast_logo_v5.jsx line 321 - copies in v1, v2, v3, v4, v5
+function newComp(proj, name, dur) {
+    var c = proj.items.addComp(name, W, H, 1, dur || DUR, FPS);
+    c.bgColor = [0, 0, 0];
+    c.motionBlur = true;
+    return c;
+}
+
+// tl: from build_pod_podcast_logo_v5.jsx line 169 - copies in v1, v2, v3, v4, v5
+function tl(r) { return [r[0] + CFG.off[0], r[1] + CFG.off[1]]; }
+
+// blur: from build_pod_podcast_logo_v5.jsx line 341 - copies in v2, v3, v4, v5
+function blur(layer, name) {
+    var b = addFx(layer, "ADBE Gaussian Blur 2", name || "Focus");
+    setP(b, "Repeat Edge Pixels", 0);       // on by default; it clips the blur to the layer box
+    return P(b, "Blurriness");
+}
+
+
+// -------------------- PSD import (podcast logo: 1.psd, group "Group 5 copy")
+
+// importPsd: from build_pod_podcast_logo_v5.jsx line 386 - copies in v1, v2, v3, v4, v5
+function importPsd(proj) {
+    var f = new File(CFG.psdPath);
+    if (!f.exists) {
+        if (HEADLESS) throw new Error("PSD not found: " + CFG.psdPath);
+        f = File.openDialog("Locate 1.psd (Concert podcast KV)", "Photoshop:*.psd");
+        if (!f) throw new Error("No PSD selected");
+    }
+    var before = {}, i;
+    for (i = 1; i <= proj.numItems; i++) before[proj.item(i).id] = true;
+    var io = new ImportOptions(f);
+    io.importAs = ImportAsType.COMP_CROPPED_LAYERS;
+    var psdComp = proj.importFile(io);
+    var added = [];
+    for (i = 1; i <= proj.numItems; i++) if (!before[proj.item(i).id]) added.push(proj.item(i));
+    log("imported " + f.fsName + " (" + added.length + " items)");
+
+    var group = byName(psdComp, "Group 5 copy").source;
+    var text = byName(group, "Group 4").source;
+    var src = {
+        logo: byName(group, "Red Concert No Limits Logo (1)").source,
+        taaga: byName(text, "taaga man").source,
+        presents: byName(text, "presents").source,
+        podcast: byName(text, "PODCAST").source
+    };
+    var names = ["logo", "taaga", "presents", "podcast"];
+    for (i = 0; i < names.length; i++) {
+        var it = src[names[i]], r = PSD[names[i]];
+        if (it.width !== r[2] || it.height !== r[3]) {
+            warn(names[i] + " is " + it.width + "x" + it.height + ", expected " + r[2] + "x" + r[3] + " - check the PSD");
+        }
+    }
+
+    src.cleanup = function (dest) {
+        var keep = {}, k;
+        for (k = 0; k < names.length; k++) {
+            keep[src[names[k]].id] = true;
+            src[names[k]].parentFolder = dest;
+        }
+        var comps = [], foots = [], folders = [];
+        for (k = 0; k < added.length; k++) {
+            var a = added[k];
+            if (keep[a.id]) continue;
+            if (a instanceof CompItem) comps.push(a);
+            else if (a instanceof FolderItem) folders.push(a);
+            else foots.push(a);
+        }
+        for (k = 0; k < comps.length; k++) comps[k].remove();
+        for (k = 0; k < foots.length; k++) foots[k].remove();
+        for (k = 0; k < folders.length; k++) { try { if (folders[k].numItems === 0) folders[k].remove(); } catch (ef) {} }
+    };
+    return src;
+}
+
+
+// ------------------------------------------------------- shapes and geometry
+
+// rectShape: from build_pod_podcast_logo_v5.jsx line 301 - copies in v1, v2, v3, v4, v5, 9x16
+function rectShape(x0, y0, x1, y1) {
+    var s = new Shape();
+    s.vertices = [[x0, y0], [x1, y0], [x1, y1], [x0, y1]];
+    s.closed = true;
+    return s;
+}
+
+// ellipse: from build_reel.jsx line 120 - copies in reel, shot 1; lineup 3D has the same code with its two vars declared in the other order; outro line 180 and CONCERT_3D_Artist_Reveal.jsx line 414 have it renamed ellipseShape
+function ellipse(cx, cy, rx, ry) {
+    var s = new Shape(), k = 0.5523;
+    s.vertices = [[cx, cy - ry], [cx + rx, cy], [cx, cy + ry], [cx - rx, cy]];
+    s.inTangents = [[-rx * k, 0], [0, -ry * k], [rx * k, 0], [0, ry * k]];
+    s.outTangents = [[rx * k, 0], [0, ry * k], [-rx * k, 0], [0, -ry * k]];
+    s.closed = true; return s;
+}
+
+// bez: from build_pod_podcast_logo_v4.jsx line 398 - copies in v2, v3, v4
+function bez(p, t) {
+    var u = 1 - t;
+    return [u * u * u * p[0][0] + 3 * u * u * t * p[1][0] + 3 * u * t * t * p[2][0] + t * t * t * p[3][0],
+            u * u * u * p[0][1] + 3 * u * u * t * p[1][1] + 3 * u * t * t * p[2][1] + t * t * t * p[3][1]];
+}
+
+// chainLinks: from build_pod_podcast_logo_v4.jsx line 405 - copies in v2, v3, v4
+// evenly spaced links around the closed loop: [{pos, ang, s}], plus arc positions of the spike tips
+function chainLinks() {
+    var pts = [], segStart = [], i, j, N = 400;
+    for (i = 0; i < LOOP.length; i++) {
+        segStart.push(pts.length);
+        for (j = 0; j < N; j++) pts.push(bez(LOOP[i], j / N));
+    }
+    pts.push(pts[0]);
+    var cum = [0];
+    for (i = 1; i < pts.length; i++) {
+        var dx = pts[i][0] - pts[i - 1][0], dy = pts[i][1] - pts[i - 1][1];
+        cum.push(cum[i - 1] + Math.sqrt(dx * dx + dy * dy));
+    }
+    var total = cum[cum.length - 1];
+    var n = Math.round(total / LINK.spacing);
+    if (n % 2) n += 1;                               // even count: face / edge links alternate all the way round
+    var step = total / n, out = [];
+    j = 0;
+    for (var k = 0; k < n; k++) {
+        var d = step * k;
+        while (j < pts.length - 2 && cum[j + 1] < d) j++;
+        var f = (d - cum[j]) / Math.max(1e-6, cum[j + 1] - cum[j]);
+        out.push({
+            pos: [pts[j][0] + (pts[j + 1][0] - pts[j][0]) * f, pts[j][1] + (pts[j + 1][1] - pts[j][1]) * f],
+            ang: Math.atan2(pts[j + 1][1] - pts[j][1], pts[j + 1][0] - pts[j][0]) * 180 / Math.PI,
+            s: d
+        });
+    }
+    return { links: out, total: total, tipL: 0, tipR: cum[segStart[2]], topC: cum[segStart[1]], botC: cum[segStart[3]] };
+}

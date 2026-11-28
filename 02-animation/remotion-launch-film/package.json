@@ -1,0 +1,23 @@
+{
+  "name": "remotion-launch-film",
+  "private": true,
+  "scripts": {
+    "studio": "remotion studio",
+    "render": "remotion render LaunchFilm out/launch-film_1080x1920.mp4 --codec=h264 --crf=16 --pixel-format=yuv420p",
+    "stills": "node scripts/stills.mjs 120 400 760 1100 1560 2500",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@remotion/bundler": "^4.0.539",
+    "@remotion/cli": "^4.0.539",
+    "@remotion/google-fonts": "^4.0.539",
+    "@remotion/renderer": "^4.0.539",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "remotion": "^4.0.539"
+  },
+  "devDependencies": {
+    "@types/react": "^18.3.31",
+    "typescript": "^5.9.3"
+  }
+}
