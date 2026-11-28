@@ -1,8 +1,16 @@
 # Motion workflow code
 
-The scripts behind my design, motion, sound and editing work from October to November 2026. I'm a designer and motion designer. Claude Code wrote and ran these scripts while I set the direction, approved stills and samples, and made the taste calls.
+I'm a designer and motion designer. This is the code behind my client work from October to November 2026. I set the direction and approve every still and sample. Claude Code writes and runs the scripts. Each folder is one stage of a job:
 
-Client and people names are replaced with generic ones ("Hospital", "Insurer", "Bag Brand", "Moonapp"…). Footage, audio, transcripts, captions and client copy are not included, so most scripts won't run without the original project files. They're here to show how the work was built.
+1. **Design:** build the stills (carousels, product photos, UI graphics)
+2. **Animate:** turn the approved stills into motion in After Effects (ExtendScript), Remotion or Blender
+3. **Sound:** build and mix the soundtrack, checked to -14 LUFS
+4. **Edit:** transcribe footage, cut it from an edit list, match the grade, render the masters
+5. **Automate:** pull in client feedback and run jobs from my phone
+
+**Try one:** [`02-animation/remotion-launch-film`](02-animation/remotion-launch-film) renders a 43.5 s vertical launch film with `npm install && npm run render`.
+
+Client and people names are replaced with generic ones, and client footage, audio and copy are not included. So apart from the Remotion film, these scripts show how the work was built but won't run on their own.
 
 ## Map
 
